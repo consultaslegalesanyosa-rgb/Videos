@@ -1,0 +1,40 @@
+name: Voz aumento de alimentos
+on:
+  push:
+    paths: ['.github/workflows/aumento-voz.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          pip install 'kokoro>=0.9.4' soundfile
+      - run: |
+          python - <<'PY'
+          from kokoro import KPipeline
+          import soundfile as sf
+          import numpy as np
+          p=KPipeline(lang_code='e')
+          scenes=[
+            '¿La pensión de alimentos de tu hijo ya no alcanza?',
+            'Si aumentaron sus gastos de educación, salud o alimentación, puedes solicitar que se revise el monto.',
+            'El artículo cuatrocientos ochenta y dos del Código Civil considera las necesidades del alimentista y las posibilidades económicas del obligado.',
+            'Reúne tus comprobantes y el documento que fijó la pensión. Solicita orientación legal con A&O.'
+          ]
+          for i,s in enumerate(scenes):
+              a=np.concatenate([a for _,_,a in p(s,voice='ef_dora')])
+              sf.write(f'voz{i}.wav',a,24000)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narracion-aumento
+          path: voz*.wav
+          retention-days: 3
