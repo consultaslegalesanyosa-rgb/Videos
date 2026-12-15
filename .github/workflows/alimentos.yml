@@ -1,0 +1,79 @@
+name: Borrador alimentos
+on:
+  push:
+    paths: ['.github/workflows/alimentos.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          pip install 'kokoro>=0.9.4' soundfile pillow
+      - run: |
+          python - <<'PY'
+          from kokoro import KPipeline
+          import soundfile as sf
+          import numpy as np
+          from PIL import Image, ImageDraw, ImageFont
+          import subprocess
+          p=KPipeline(lang_code='e')
+          scenes=[
+          ('¿TRABAJA SIN PLANILLA?', '¿El padre de tu hijo trabaja sin planilla y dice que no puede pagar alimentos?', 'question'),
+          ('LA OBLIGACIÓN CONTINÚA', 'No tener un empleo formal no elimina la obligación de prestar alimentos.', 'shield'),
+          ('ARTÍCULO 481', 'El juez evalúa las necesidades del menor y las posibilidades económicas del obligado. No es necesario investigar rigurosamente sus ingresos.', 'scale'),
+          ('BUSCA ORIENTACIÓN LEGAL', 'Cada caso es diferente. En A y O Consultas Legales de Familia podemos orientarte.', 'family')]
+          font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+          bold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+          def wrap(d,t,f,w):
+              lines=['']
+              for word in t.split():
+                  s=(lines[-1]+' '+word).strip()
+                  if d.textlength(s,font=f)>w: lines.append(word)
+                  else: lines[-1]=s
+              return '\n'.join(lines)
+          for i,(head,body,symbol) in enumerate(scenes):
+              a=np.concatenate([a for _,_,a in p(body,voice='ef_dora')])
+              sf.write(f'a{i}.wav',a,24000)
+              im=Image.new('RGB',(1080,1920),'#10243b');d=ImageDraw.Draw(im)
+              gold='#e1b974'; white='#f7f5ef'
+              d.rectangle((0,0,1080,18),fill=gold)
+              d.text((980,110),'A&O',font=ImageFont.truetype(bold,62),fill=gold,anchor='ra')
+              d.text((980,180),'CONSULTAS LEGALES DE FAMILIA',font=ImageFont.truetype(font,24),fill=white,anchor='ra')
+              d.ellipse((290,330,790,830),outline=gold,width=5)
+              if symbol=='scale':
+                  d.line((540,420,540,720),fill=gold,width=14);d.line((380,495,700,495),fill=gold,width=12)
+                  for x in (390,690):
+                      d.line((x,495,x-90,630,x+90,630,x,495),fill=white,width=7)
+                  d.line((440,720,640,720),fill=gold,width=15)
+              elif symbol=='shield':
+                  d.polygon([(540,400),(700,470),(675,640),(540,760),(405,640),(380,470)],outline=gold,width=10)
+                  d.line((460,580,520,640,630,520),fill=white,width=16)
+              elif symbol=='family':
+                  for x,y,r in [(450,500,48),(630,500,48),(540,625,35)]:
+                      d.ellipse((x-r,y-r,x+r,y+r),fill=gold)
+                      d.arc((x-r*1.7,y+r,x+r*1.7,y+r*4),180,360,fill=white,width=12)
+              else: d.text((540,580),'?',font=ImageFont.truetype(bold,300),fill=gold,anchor='mm')
+              f=ImageFont.truetype(bold,70)
+              d.multiline_text((540,1010),wrap(d,head,f,920),font=f,fill=gold,anchor='mm',align='center',spacing=15)
+              f=ImageFont.truetype(font,52)
+              d.multiline_text((540,1390),wrap(d,body,f,870),font=f,fill=white,anchor='mm',align='center',spacing=23)
+              d.line((90,1710,990,1710),fill=gold,width=3)
+              d.text((540,1770),'DERECHO DE FAMILIA  •  PERÚ',font=ImageFont.truetype(font,30),fill=white,anchor='mm')
+              im.save(f's{i}.png')
+              subprocess.run(['ffmpeg','-loglevel','error','-y','-loop','1','-framerate','25','-i',f's{i}.png','-i',f'a{i}.wav','-c:v','libx264','-tune','stillimage','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-shortest',f's{i}.mp4'],check=True)
+          open('concat.txt','w').write(''.join(f"file s{i}.mp4\n" for i in range(len(scenes))))
+          subprocess.run(['ffmpeg','-loglevel','error','-y','-f','concat','-safe','0','-i','concat.txt','-c','copy','AO_alimentos_borrador.mp4'],check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alimentos-borrador
+          path: AO_alimentos_borrador.mp4
+          retention-days: 3
