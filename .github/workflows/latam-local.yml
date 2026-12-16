@@ -1,0 +1,36 @@
+name: Prueba LatAm local sin cuota de demo
+on:
+  push:
+    paths: ['.github/workflows/latam-local.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git clone --depth 1 https://huggingface.co/spaces/ResembleAI/Chatterbox-Multilingual-TTS-es-mx-latam demo
+          pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r demo/requirements.txt
+          curl -fL 'https://storage.googleapis.com/chatterbox-demo-samples/mtl-v3-single-language-prompts/es-latam/es_mx_f1.wav' -o ref.wav
+      - run: |
+          PYTHONPATH=demo python -u - <<'PY'
+          import torch, torchaudio
+          from chatterbox.src.chatterbox.tts import ChatterboxTTS
+          torch.set_num_threads(4)
+          torch.manual_seed(42)
+          model=ChatterboxTTS.from_pretrained("cpu")
+          text="¿La tenencia compartida es obligatoria? En Perú, lo fundamental es el bienestar de tu hijo."
+          audio=model.generate(text,language_id="es",audio_prompt_path="ref.wav",exaggeration=0.5,temperature=0.8,cfg_weight=0.5)
+          torchaudio.save("AO_latam_local_prueba.wav",audio.cpu(),model.sr)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latam-local-prueba
+          path: AO_latam_local_prueba.wav
+          retention-days: 3
