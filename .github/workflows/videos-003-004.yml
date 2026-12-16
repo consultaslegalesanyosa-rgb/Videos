@@ -1,0 +1,39 @@
+name: Voces videos 003 y 004
+on:
+  push:
+    paths: ['.github/workflows/videos-003-004.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          pip install 'kokoro>=0.9.4' soundfile
+      - run: |
+          python - <<'PY'
+          from kokoro import KPipeline
+          import soundfile as sf
+          import numpy as np
+          p=KPipeline(lang_code='e')
+          scenes=[
+            ['¿La tenencia compartida es obligatoria?','En Perú, la ley la establece como primera opción cuando los padres se separan.','Pero si no es posible o perjudica al menor, el juez puede disponer la tenencia exclusiva.','Lo fundamental es el bienestar de tu hijo. Busca orientación legal con A y O.'],
+            ['¿No respetan tu régimen de visitas?','Si existe un régimen judicial y no se cumple, puedes solicitar al juez que haga efectivo su cumplimiento.','La resistencia injustificada puede motivar una variación de la tenencia. No ocurre de manera automática.','Conserva pruebas de los incumplimientos y prioriza el bienestar de tu hijo. Consulta con A y O.']
+          ]
+          for n,ss in enumerate(scenes,3):
+              for i,s in enumerate(ss):
+                  a=np.concatenate([a for _,_,a in p(s,voice='ef_dora')])
+                  sf.write(f'v{n}_{i}.wav',a,24000)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voces-003-004
+          path: v*.wav
+          retention-days: 3
