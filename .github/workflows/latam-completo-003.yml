@@ -1,0 +1,38 @@
+name: LatAm voz completa 003
+on:
+  push:
+    paths: ['.github/workflows/latam-completo-003.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          git clone --depth 1 https://huggingface.co/spaces/ResembleAI/Chatterbox-Multilingual-TTS-es-mx-latam demo
+          pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r demo/requirements.txt
+          curl -fL 'https://storage.googleapis.com/chatterbox-demo-samples/mtl-v3-single-language-prompts/es-latam/es_mx_f1.wav' -o ref.wav
+      - run: |
+          PYTHONPATH=demo python -u - <<'PY'
+          import torch, torchaudio
+          from chatterbox.src.chatterbox.tts import ChatterboxTTS
+          torch.set_num_threads(4)
+          model=ChatterboxTTS.from_pretrained("cpu")
+          scenes=['¿La tenencia compartida es obligatoria?', 'En Perú, la ley la establece como primera opción cuando los padres se separan.', 'Pero si no es posible o perjudica al menor, el juez puede disponer la tenencia exclusiva.', 'Lo fundamental es el bienestar de tu hijo. Busca orientación legal con A y O.']
+          for i,s in enumerate(scenes):
+              torch.manual_seed(42)
+              audio=model.generate(s,language_id="es",audio_prompt_path="ref.wav",exaggeration=0.5,temperature=0.8,cfg_weight=0.5)
+              torchaudio.save(f"latam3_{i}.wav",audio.cpu(),model.sr)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: latam-completo-003
+          path: latam3_*.wav
+          if-no-files-found: error
+          retention-days: 3
