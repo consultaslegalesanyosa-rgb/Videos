@@ -1,0 +1,35 @@
+name: Prueba Chatterbox español
+on:
+  push:
+    paths: ['.github/workflows/prueba-chatterbox.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          python -m pip install --upgrade pip
+          pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install chatterbox-tts
+      - run: |
+          python - <<'PY'
+          import torch, torchaudio
+          from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+          torch.set_num_threads(4)
+          torch.manual_seed(42)
+          model=ChatterboxMultilingualTTS.from_pretrained(device='cpu')
+          text='¿La tenencia compartida es obligatoria? En Perú, el bienestar de tu hijo es lo más importante.'
+          wav=model.generate(text,language_id='es',exaggeration=0.45,cfg_weight=0.35)
+          torchaudio.save('AO_prueba_Chatterbox.wav',wav,model.sr)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prueba-chatterbox
+          path: AO_prueba_Chatterbox.wav
+          retention-days: 3
