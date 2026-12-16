@@ -1,0 +1,34 @@
+name: Narración femenina LatAm 003
+on:
+  push:
+    paths: ['.github/workflows/latam-003.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install gradio_client
+      - run: |
+          python -u - <<'PY'
+          from gradio_client import Client
+          import shutil
+          c=Client('ResembleAI/Chatterbox-Multilingual-TTS-es-mx-latam')
+          c.view_api()
+          scenes=['¿La tenencia compartida es obligatoria?', 'En Perú, la ley la establece como primera opción cuando los padres se separan.', 'Pero si no es posible o perjudica al menor, el juez puede disponer la tenencia exclusiva.', 'Lo fundamental es el bienestar de tu hijo. Busca orientación legal con A y O.']
+          for i,s in enumerate(scenes):
+              out=c.predict(s,None,0.5,0.8,42,0.5,api_name='/generate_tts_audio')
+              print(out,flush=True)
+              shutil.copyfile(out,f'latam3_{i}.wav')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latam-003
+          path: latam3_*.wav
+          retention-days: 3
